@@ -1,170 +1,54 @@
-//FIRST
-
-include <vector>
-using std::vector;
-
-#include <string>
-using std::string;
-
+#include <iostream>
 #include <print>
+#include <limits>  // numeric_limits
+
+using std::cin;
 using std::print;
+using std::println;
 
-#include <istream>
-using std::istream;
-
-#include <fstream>
-using std::ifstream;
-
-#include <sstream>
-using std::istringstream;
-
-#include <algorithm>
-using std::ranges::stable_sort;
-
-#include <ranges>
-#include <numeric>
-#include <exception>
-using std::exception;
-using std::runtime_error;
-using std::domain_error;
-using std::invalid_argument;
-
-//顶层分解
-struct Grade; //类型声明
-using CourseGrade = vector<Grade>; //类型别名
-
-extern void read(CourseGrade& cg);
-extern void computeSort(CourseGrade& cg);
-extern void print(CourseGrade& cg);
-
-// 第1次重构，添加错误处理
 int main()
 {
-    CourseGrade courseGrade;
-    try {
-        read(courseGrade);
-        computeSort(courseGrade);
-        print(courseGrade);
-    } catch (const exception& e) {
-        print("error: {}\n", e.what());
-    } catch (...) {
-        print("Other error!\n");
-    }
+    int intValue = 0;
+    println("==== 测试cin流状态 ====");
+    println("场景1：请输入整数，或者按 Ctrl+D (EOF)");
+    //eof状态：错误状态，停止cin输入，可恢复（用cin.clear()），eof和fail位为真
+    //输入行+ctrl d：约等于输入加enter
+    print("cin >> intValue; expects an integer: ");
+    cin >> intValue;
 
+    println("\n--- 读取之后的状态 ---");
+    println("cin.rdstate(): {}", static_cast<int>(cin.rdstate()));
+    println("cin.good()   : {}", cin.good());
+    println("cin.fail()   : {}", cin.fail());
+    println("cin.eof()    : {}", cin.eof());
+    println("cin.bad()    : {}", cin.bad());
+
+    //good状态，good位为真
+    // ========= 重置流状态 + 丢弃缓冲区脏数据 =========
+    println("\n==== 执行 cin.clear() 清除错误标记 ====");
+    cin.clear();
+    println("After cin.clear():");
+    println("cin.rdstate(): {}", static_cast<int>(cin.rdstate()));
+    println("cin.good()   : {}", cin.good());
+    println("cin.fail()   : {}", cin.fail());
+    println("cin.eof()    : {}", cin.eof());
+    println("cin.bad()    : {}", cin.bad());
+
+    // 清空缓冲区里剩下的错误字符
+    cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    println("\n==== 再次尝试读取整数 ====");
+    print("cin >> intValue; please enter an integer: ");
+    cin >> intValue;
+
+    //读取错误：格式错误，fail状态，fail位为真
+    println("\n--- 第二次读取后的状态 ---");
+    println("cin.rdstate(): {}", static_cast<int>(cin.rdstate()));
+    println("cin.good()   : {}", cin.good());
+    println("cin.fail()   : {}", cin.fail());
+    println("cin.eof()    : {}", cin.eof());
+    println("cin.bad()    : {}", cin.bad());
+
+    //bad状态：不可恢复，硬件错误，bad和fail位为真
     return 0;
-}
-
-struct Grade //类型定义
-{
-    string name;
-    double midterm;
-    double final;
-    vector<double> homework;
-    double total; //总成绩，该数据成员可声明，也可不用声明
-};
-
-// 第二层分解，添加错误检测
-extern istream& operator>>(istream& is, Grade& g);
-void read(CourseGrade& cg)
-{
-    print("Reading all student grades (name midterm final homework) from a file... \n");
-    ifstream ifs("../../coursegrade.dat");
-    if(!ifs) throw runtime_error("fail to open file");
-    // read and store all the grades
-    string line;
-    istringstream iss;
-    while (std::getline(ifs, line)) {          // std::getline按行读取成功时，返回good的ifs
-        iss.str(line);                         // 字符串输入流iss封装字符串line进行流式输入
-        Grade g;                               // 假定能够对g进行iss >> g读取操作
-        if (iss >> g) {
-            cg.push_back(g);                   // 读取成绩成功后，添加g到cg中
-        } else {
-            iss.clear();
-        }
-    }
-    if(ifs.eof()) print("Reading done!\n\n");  // 读取完毕则打印
-}
-
-extern double score(Grade& g);
-void computeSort(CourseGrade& cg)
-{
-    print("Processing all student grades... \n");
-    for(auto& g: cg){
-        g.total = score(g);  //假定能够进行score(g)操作
-    }
-    stable_sort(cg, [](auto& g1, auto& g2){
-        return g1.total <= g2.total;
-    });
-    print("Processing done!\n\n");
-}
-
-
-void print(CourseGrade& cg)
-{
-    print("Course: {}\nCredit: {}\n", "software construction and implementation", 5);
-    print("name      total\n");
-    for(auto &g: cg){
-        print("{:<10}{:<.1f}\n", g.name, g.total);
-    }
-}
-
-// 第三层分解，添加错误检测
-istream& operator>>(istream& is, Grade& g)
-{
-    print("  Reading a student grade... ");
-    if (is) is >> g.name >> g.midterm >> g.final;
-    if(!is.eof()&&is.fail())
-        throw invalid_argument("Incorrect name, midterm and final grade.");
-
-    if (is) {
-        for (double h; is >> h;)
-            g.homework.push_back(h);
-
-        if(!is.eof() && is.fail())
-            throw invalid_argument("Incorrect homework grade.");
-
-        if(is.eof() && g.homework.size() != 0) {
-            is.clear();
-            print("Done!  {}\n", g.name);
-        }
-    }
-    if (!is) print("Error!\n");
-    return is;
-}
-
-template<typename T>
-concept Numeric = std::integral<T> || std::floating_point<T>;
-
-template<std::ranges::forward_range R>
-    requires Numeric<std::ranges::range_value_t<R>>
-double median(R&& data);
-double score(Grade& g)
-{
-    return 0.2 * g.midterm + 0.4 * g.final + 0.4 * median(g.homework);
-}
-
-// 第四层分解
-
-template <std::ranges::forward_range R>
-    requires Numeric<std::ranges::range_value_t<R>>
-double median(R&& data)
-{
-    auto temp = std::ranges::to<std::vector<double>>(data);// 创建一个临时容器temp
-
-    if (temp.empty())
-        throw std::domain_error("median of an empty range");
-
-    auto size = std::ssize(temp);
-    // 计算无序范围中值
-    auto mid = temp.begin() + size / 2;
-    std::ranges::nth_element(temp, mid); // nth_element使用了Quickselect算法
-    // 来计算无序范围中值，Avg. TC = O(N)
-
-    if (size % 2 != 0) {
-        return *mid;
-    }
-    // 提取左中值：前半部分的最大值
-    auto left_max = std::ranges::max_element(temp.begin(), mid);
-    // 使用 std::midpoint 防止极端值相加溢出
-    return std::midpoint(*left_max, *mid);
 }
